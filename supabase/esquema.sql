@@ -99,5 +99,43 @@ revoke all on function public.activar_alerta(text,text,text,text,double precisio
 grant execute on function public.activar_alerta(text,text,text,text,double precision,double precision), public.cerrar_alerta(text,text), public.alertas_cerca(double precision,double precision), public.estado_pedidos(text[]), public.registrar_visita(uuid) to anon, authenticated;
 grant execute on function public.es_coordinacion(), public.es_guardian() to authenticated;
 
+-- La familia sigue su alerta con su testigo: ve avistamientos y si el puesto de mando la cerró. Puede corregir el último lugar.
+create or replace function public.seguir_alerta(p_uid text, p_token text, p_lat double precision default null, p_lon double precision default null)
+returns jsonb language plpgsql security definer set search_path='' as $$ declare a public.alertas; begin
+  select * into a from public.alertas where uid=p_uid and token_hash=encode(sha256(convert_to(p_token,'UTF8')),'hex');
+  if not found then return null; end if;
+  if p_lat between -90 and 90 and p_lon between -180 and 180 and a.activa then update public.alertas set lat=p_lat, lon=p_lon where id=a.id; end if;
+  return jsonb_build_object('activa',a.activa,
+    'replicas',(select count(*) from public.eventos e where e.alerta=p_uid and e.tipo='replica'),
+    'avistamientos',coalesce((select jsonb_agg(jsonb_build_object('t',x.creado,'lat',x.lat,'lon',x.lon) order by x.creado desc) from (select e.creado,e.lat,e.lon from public.eventos e where e.alerta=p_uid and e.tipo='avistamiento' order by e.creado desc limit 20) x),'[]'::jsonb)); end $$;
+revoke all on function public.seguir_alerta(text,text,double precision,double precision) from public;
+grant execute on function public.seguir_alerta(text,text,double precision,double precision) to anon, authenticated;
+
+-- Rastreo para la familia. El celular de la persona envía su posición con un enlace secreto; solo quien tiene ese enlace la ve.
+create table if not exists public.rastreos (id text primary key, clave_hash text not null, creado timestamptz not null default now(), actualizado timestamptz);
+create table if not exists public.posiciones (n bigint generated always as identity primary key, rastreo text not null references public.rastreos(id) on delete cascade, t timestamptz not null default now(), lat double precision not null, lon double precision not null, precision_m real, bateria smallint);
+create index if not exists posiciones_rastreo_t on public.posiciones(rastreo, t desc);
+alter table public.rastreos enable row level security; alter table public.posiciones enable row level security;
+revoke all on public.rastreos, public.posiciones from anon, authenticated;
+create or replace function public.enviar_posicion(p_id text, p_clave text, p_lat double precision, p_lon double precision, p_precision real default null, p_bateria int default null)
+returns boolean language plpgsql security definer set search_path='' as $$ declare h text; r public.rastreos; begin
+  if p_id !~ '^[0-9a-f]{16}$' or p_clave !~ '^[0-9a-f]{48}$' or not (p_lat between -90 and 90 and p_lon between -180 and 180) then raise exception 'datos no válidos'; end if;
+  h := encode(sha256(convert_to(p_clave,'UTF8')),'hex');
+  insert into public.rastreos(id,clave_hash) values (p_id,h) on conflict (id) do nothing;
+  select * into r from public.rastreos where id=p_id for update;
+  if r.clave_hash<>h then return false; end if;
+  if r.actualizado > now() - interval '5 seconds' then return true; end if;
+  insert into public.posiciones(rastreo,lat,lon,precision_m,bateria) values (p_id,p_lat,p_lon,p_precision,case when p_bateria between 0 and 100 then p_bateria end);
+  update public.rastreos set actualizado=now() where id=p_id;
+  delete from public.posiciones where rastreo=p_id and t < now() - interval '7 days';
+  return true; end $$;
+create or replace function public.ver_posicion(p_id text, p_clave text) returns jsonb language sql stable security definer set search_path='' as $$
+  select coalesce((select jsonb_agg(jsonb_build_object('t',x.t,'lat',x.lat,'lon',x.lon,'prec',x.precision_m,'bat',x.bateria) order by x.t desc)
+    from (select p.* from public.posiciones p join public.rastreos r on r.id=p.rastreo where p.rastreo=p_id and r.clave_hash=encode(sha256(convert_to(p_clave,'UTF8')),'hex') and p.t > now() - interval '7 days' order by p.t desc limit 30) x),'[]'::jsonb) $$;
+create or replace function public.borrar_rastreo(p_id text, p_clave text) returns boolean language plpgsql security definer set search_path='' as $$ begin
+  delete from public.rastreos where id=p_id and clave_hash=encode(sha256(convert_to(p_clave,'UTF8')),'hex'); return found; end $$;
+revoke all on function public.enviar_posicion(text,text,double precision,double precision,real,int), public.ver_posicion(text,text), public.borrar_rastreo(text,text) from public;
+grant execute on function public.enviar_posicion(text,text,double precision,double precision,real,int), public.ver_posicion(text,text), public.borrar_rastreo(text,text) to anon, authenticated;
+
 -- Después: crea el usuario en Authentication > Users y agrégalo aquí
 -- insert into public.coordinadores(user_id,nombre) values ('UUID-DEL-USUARIO','Nombre');
