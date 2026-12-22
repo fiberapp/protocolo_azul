@@ -50,6 +50,10 @@ La prueba revisa esas reglas en una base de datos local. Para reportar un fallo,
 
 **Límites conocidos:** no hay freno contra alertas falsas masivas, notificaciones push ni conexión directa con rastreadores GPS: solo se puede guardar el enlace a su mapa. El rastreo del celular funciona con la página abierta y la pantalla encendida, y borra cada señal a los 7 días. Resuélvelos antes de usarla con personas reales.
 
+## Agradecimiento
+
+Las pautas de búsqueda y de acercamiento toman como referencia el protocolo que propone y comparte José Cirelli, en Instagram [@jose_autismoytea](https://www.instagram.com/jose_autismoytea/). No es un protocolo oficial. Si reutilizas esas pautas, menciónalo también.
+
 ## Licencia
 
 Código bajo [AGPL-3.0](LICENSE): puedes usarlo, cambiarlo y compartirlo; si ofreces una versión modificada, incluso como servicio en internet, debes publicar tus cambios. El nombre y el logotipo de Círculo Azul no están incluidos en la licencia.
