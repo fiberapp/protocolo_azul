@@ -24,6 +24,11 @@ si('una cuenta cualquiera no lee el panel',(await as('authenticated',X,'select u
 si('el guardián aprobado ve la ficha',(await as('authenticated',G,'select * from alertas_cerca(-16.51,-68.12)'))[0].ficha==='ficha secreta');
 si('fuera de 5 km no aparece',(await as('anon','','select * from alertas_cerca(-16.60,-68.12)')).length===0);
 si('la coordinación lee alertas',(await as('authenticated',C,'select uid from alertas')).length===1);
+await as('anon','',`insert into eventos(alerta,tipo,detalle,lat,lon) values('${U}','avistamiento','x',-16.52,-68.13)`);
+let g=(await as('anon','',`select seguir_alerta('${U}','${T}',-16.515,-68.125) v`))[0].v;
+si('la familia ve los avistamientos de su alerta',g.activa===true&&g.avistamientos.length===1&&g.avistamientos[0].lat===-16.52);
+si('la familia corrige el último lugar',(await as('authenticated',C,'select lat from alertas'))[0].lat===-16.515);
+si('un extraño no puede seguir la alerta',(await as('anon','',`select seguir_alerta('${U}','${'c'.repeat(48)}') v`))[0].v===null);
 si('un testigo falso no cierra',(await as('anon','',`select cerrar_alerta('${U}','${'c'.repeat(48)}') v`))[0].v===false);
 si('la familia cierra con su testigo',(await as('anon','',`select cerrar_alerta('${U}','${T}') v`))[0].v===true);
 si('cerrada, deja de verse',(await as('anon','','select * from alertas_cerca(-16.51,-68.12)')).length===0);
@@ -34,4 +39,15 @@ for (const [n,q] of [['solicitud de guardián',`insert into guardianes(nombre,ti
 await no('el evento con tipo inventado se rechaza','anon','',`insert into eventos(tipo) values('<img>')`);
 await as('authenticated',C,`update guardianes set estado='aprobado' where nombre='n'`);
 si('la coordinación aprueba guardianes',(await as('authenticated',C,`select estado from guardianes where nombre='n'`))[0].estado==='aprobado');
+const R='1'.repeat(16),K='2'.repeat(48),K2='3'.repeat(48);
+await as('anon','',`select enviar_posicion('${R}','${K}',-16.5,-68.1,12,80)`);
+let v=(await as('anon','',`select ver_posicion('${R}','${K}') v`))[0].v;
+si('la familia ve la posición con su clave',v.length===1&&v[0].bat===80);
+si('sin la clave no se ve nada',(await as('anon','',`select ver_posicion('${R}','${K2}') v`))[0].v.length===0);
+si('sin la clave no se falsea la posición',(await as('anon','',`select enviar_posicion('${R}','${K2}',0,0) v`))[0].v===false);
+await no('el público no lee posiciones','anon','','select * from posiciones');
+await no('ni la coordinación lee posiciones','authenticated',C,'select * from posiciones');
+si('un extraño no borra el rastreo',(await as('anon','',`select borrar_rastreo('${R}','${K2}') v`))[0].v===false);
+await as('anon','',`select borrar_rastreo('${R}','${K}')`);
+si('borrar elimina todas las posiciones',(await db.query('select count(*)::int n from posiciones')).rows[0].n===0);
 console.log('Todo correcto');
