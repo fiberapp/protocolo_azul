@@ -8,7 +8,11 @@ App web instalable para que la búsqueda de una persona con autismo que se pierd
 
 - Ficha de la persona: cómo se comunica, qué la calma y cómo acercarse.
 - Zonas seguras: si sale sin aviso, la familia tiene 3 minutos para confirmar antes de activar la alerta.
-- Protocolo Azul: aviso por etapas a familia, guardianes, red de búsqueda y ciudad.
+- Protocolo Azul: ocho pasos guiados, desde llamar al 110 hasta ampliar la zona. Cada paso se confirma y habilita el siguiente.
+- Mensajes listos para familia, vecinos, cámaras y red de búsqueda. **La app no los envía sola:** la familia elige a quién y los manda.
+- Espera de respuestas: si nadie contesta, recuerda insistir.
+- Apoyo para decidir en los momentos difíciles.
+- Rastreo del celular o enlace al mapa de la pulsera, visible solo para la familia.
 - Guardianes solidarios, con solicitud y verificación.
 - Puesto de mando para la coordinación.
 - Funciona sin conexión y guarda los datos en el celular.
@@ -44,7 +48,7 @@ npm test
 
 La prueba revisa esas reglas en una base de datos local. Para reportar un fallo, lee [SECURITY.md](SECURITY.md).
 
-**Límites conocidos:** no hay freno contra alertas falsas masivas, notificaciones push ni conexión con rastreadores GPS. Resuélvelos antes de usarla con personas reales.
+**Límites conocidos:** no hay freno contra alertas falsas masivas, notificaciones push ni conexión directa con rastreadores GPS: solo se puede guardar el enlace a su mapa. El rastreo del celular funciona con la página abierta y la pantalla encendida, y borra cada señal a los 7 días. Resuélvelos antes de usarla con personas reales.
 
 ## Licencia
 
